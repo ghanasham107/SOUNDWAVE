@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">SoundWave</string>
+    <string name="login_headline">Millions of songs.\nAd-free on SoundWave.</string>
+    <string name="login_subtitle">English &amp; every Indian regional hit. Stream lossless or download offline.</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_library">Your Library</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="choose_languages_title">Pick your music languages</string>
+    <string name="choose_languages_subtitle">Personalize SoundWave with English and Indian regional hits. You can change this anytime.</string>
+    <string name="ad_free_badge">AD-FREE PREMIUM</string>
+    <string name="offline_ready">Offline Ready</string>
+    <string name="login_creator_credit">CREATED BY GHANASHAM107</string>
+</resources>

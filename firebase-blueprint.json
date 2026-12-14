@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "SoundWave user profile, selected music language preferences, audio quality, and offline mode settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional user profile avatar URL."
+        },
+        "preferredLanguages": {
+          "type": "array",
+          "description": "Ordered list of user-selected music languages (e.g., English, Hindi, Kannada, Malayalam, Tamil, Telugu)."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether the user has completed initial language preference selection."
+        },
+        "audioQuality": {
+          "type": "string",
+          "enum": ["HIGH", "VERY_HIGH", "LOSSLESS"],
+          "description": "Preferred streaming and offline download audio quality."
+        },
+        "offlineMode": {
+          "type": "boolean",
+          "description": "Whether offline-only playback mode is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredLanguages",
+        "onboardingCompleted",
+        "audioQuality",
+        "offlineMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LikedTrack": {
+      "title": "LikedTrack",
+      "description": "A song saved to the user's Liked Songs collection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "trackId": {
+          "type": "string",
+          "description": "Unique track identifier."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Track artist or composer names."
+        },
+        "album": {
+          "type": "string",
+          "description": "Album or movie soundtrack name."
+        },
+        "language": {
+          "type": "string",
+          "description": "Song language (e.g., English, Hindi, Kannada, Malayalam, Tamil, Telugu)."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Track duration in milliseconds."
+        },
+        "coverUrl": {
+          "type": "string",
+          "description": "Optional remote Spotify album artwork URL."
+        },
+        "previewUrl": {
+          "type": "string",
+          "description": "Optional remote Spotify audio preview URL."
+        },
+        "accentHex": {
+          "type": "integer",
+          "description": "ARGB color integer used for dynamic Spotify-style player gradients."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when track was liked."
+        }
+      },
+      "required": [
+        "userId",
+        "trackId",
+        "title",
+        "artist",
+        "album",
+        "language",
+        "durationMs",
+        "accentHex",
+        "createdAt"
+      ]
+    },
+    "UserPlaylist": {
+      "title": "UserPlaylist",
+      "description": "A custom user-authored music playlist synced to the cloud.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Playlist name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional playlist description."
+        },
+        "trackIds": {
+          "type": "array",
+          "description": "Ordered list of track IDs inside the playlist (max 100)."
+        },
+        "coverColorHex": {
+          "type": "integer",
+          "description": "ARGB accent color integer for playlist cover artwork."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when playlist was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when playlist was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "description",
+        "trackIds",
+        "coverColorHex",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecentPlayEntry": {
+      "title": "RecentPlayEntry",
+      "description": "Recently played track record for the user's Jump Back In history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "trackId": {
+          "type": "string",
+          "description": "Unique track identifier."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Track artist."
+        },
+        "language": {
+          "type": "string",
+          "description": "Song language."
+        },
+        "coverUrl": {
+          "type": "string",
+          "description": "Optional remote artwork URL."
+        },
+        "accentHex": {
+          "type": "integer",
+          "description": "ARGB accent color integer."
+        },
+        "playedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of most recent playback."
+        }
+      },
+      "required": [
+        "userId",
+        "trackId",
+        "title",
+        "artist",
+        "language",
+        "accentHex",
+        "playedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Per-user profile and music language preferences."
+    },
+    "/users/{userId}/liked_tracks/{trackId}": {
+      "schema": {
+        "$ref": "#/entities/LikedTrack"
+      },
+      "description": "User's liked songs collection."
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": {
+        "$ref": "#/entities/UserPlaylist"
+      },
+      "description": "User's custom playlists."
+    },
+    "/users/{userId}/recently_played/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/RecentPlayEntry"
+      },
+      "description": "User's recently played tracks."
+    }
+  }
+}

@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.preferredLanguages is list && data.preferredLanguages.size() <= 20 &&
+             (data.preferredLanguages.size() == 0 || data.preferredLanguages[0] is string) &&
+             data.onboardingCompleted is bool &&
+             data.audioQuality is string && data.audioQuality in ['HIGH', 'VERY_HIGH', 'LOSSLESS'] &&
+             data.offlineMode is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLikedTrack(data, userId, trackId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.trackId is string && data.trackId == trackId && isValidId(data.trackId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 140 &&
+             data.album is string && data.album.size() <= 140 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+             data.durationMs is int && data.durationMs >= 1000 && data.durationMs <= 3600000 &&
+             (!('coverUrl' in data) || data.coverUrl == null || (data.coverUrl is string && data.coverUrl.size() <= 500)) &&
+             (!('previewUrl' in data) || data.previewUrl == null || (data.previewUrl is string && data.previewUrl.size() <= 500)) &&
+             data.accentHex is int &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserPlaylist(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.trackIds is list && data.trackIds.size() <= 100 &&
+             (data.trackIds.size() == 0 || data.trackIds[0] is string) &&
+             data.coverColorHex is int &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecentPlayEntry(data, userId, entryId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.trackId is string && data.trackId == entryId && isValidId(data.trackId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 140 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+             (!('coverUrl' in data) || data.coverUrl == null || (data.coverUrl is string && data.coverUrl.size() <= 500)) &&
+             data.accentHex is int &&
+             isValidTimestamp(data.playedAt);
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'preferredLanguages',
+                         'onboardingCompleted', 'audioQuality', 'offlineMode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'photoUrl', 'preferredLanguages',
+                         'onboardingCompleted', 'audioQuality', 'offlineMode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'preferredLanguages', 'onboardingCompleted', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'audioQuality', 'offlineMode', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'photoUrl', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'photoUrl', 'preferredLanguages',
+                           'onboardingCompleted', 'audioQuality', 'offlineMode', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Liked Tracks
+      match /liked_tracks/{trackId} {
+        allow get: if isOwner(userId) && isValidId(trackId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'trackId', 'title', 'artist', 'album',
+                           'language', 'durationMs', 'accentHex', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'trackId', 'title', 'artist', 'album',
+                           'language', 'durationMs', 'coverUrl', 'previewUrl',
+                           'accentHex', 'createdAt'
+                         ]) &&
+                         isValidLikedTrack(incoming(), userId, trackId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         isValidLikedTrack(incoming(), userId, trackId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().trackId == existing().trackId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'artist', 'album', 'coverUrl', 'previewUrl'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(trackId);
+      }
+
+      // Subcollection: User Playlists
+      match /playlists/{playlistId} {
+        allow get: if isOwner(userId) && isValidId(playlistId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'description', 'trackIds',
+                           'coverColorHex', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'description', 'trackIds',
+                           'coverColorHex', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUserPlaylist(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         isValidUserPlaylist(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'description', 'coverColorHex', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'trackIds', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(playlistId);
+      }
+
+      // Subcollection: Recently Played
+      match /recently_played/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'trackId', 'title', 'artist',
+                           'language', 'accentHex', 'playedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'trackId', 'title', 'artist',
+                           'language', 'coverUrl', 'accentHex', 'playedAt'
+                         ]) &&
+                         isValidRecentPlayEntry(incoming(), userId, entryId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidRecentPlayEntry(incoming(), userId, entryId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().trackId == existing().trackId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'artist', 'language', 'coverUrl', 'accentHex', 'playedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SoundWave",
+  "description": "Ad-free AMOLED dark full-length music streaming app with Google Sign-In, offline downloads, background playback, and English & Indian regional hits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
